@@ -1,59 +1,94 @@
 {% extends "asado_app/base.html" %}
 
-{% block title %}Cuenta de {{ invitado.nombre }}{% endblock %}
+{% block title %}{{ asado.titulo }} | Información del invitado{% endblock %}
 
 {% block content %}
 <header class="mb-4">
-  <h1 class="h2">Hola, {{ invitado.nombre }}</h1>
-  <p class="text-secondary">Información de tu cuenta para {{ asado.titulo }}.</p>
+  <span class="badge rounded-pill text-bg-success-subtle text-success-emphasis mb-2">
+    <i class="bi bi-shield-check me-1"></i>Acceso privado de invitado
+  </span>
+  <h1 class="h2 fw-bold mb-1">Hola, {{ invitado.nombre }}</h1>
+  <p class="text-secondary mb-0">Aquí tienes los datos del evento y tus responsabilidades.</p>
 </header>
 
-<section class="row g-3 mb-4">
-  <div class="col-md-6"><div class="card h-100 shadow-sm"><div class="card-body">
-    <h2 class="h5">Datos del evento</h2>
-    <p class="mb-1"><strong>Fecha:</strong> {{ asado.fecha_evento|date:"l d F Y, H:i" }}</p>
-    <p class="mb-1"><strong>Lugar:</strong> {{ asado.lugar }}</p>
-    <p class="mb-0"><strong>Presupuesto:</strong> ${{ asado.presupuesto_objetivo|floatformat:2 }}</p>
-    {% if asado.notas %}<hr><p class="mb-0">{{ asado.notas|linebreaksbr }}</p>{% endif %}
-  </div></div></div>
-  <div class="col-md-6"><div class="card h-100 shadow-sm"><div class="card-body">
-    <h2 class="h5">Tu cuota</h2>
-    <p class="fs-3 mb-2">${{ invitado.cuota_asignada|floatformat:2 }}</p>
-    {% if invitado.cuota_pagada %}<span class="badge text-bg-success">Pagada{% if invitado.fecha_pago %} el {{ invitado.fecha_pago|date:"d/m/Y" }}{% endif %}</span>{% else %}<span class="badge text-bg-warning">Pendiente de pago</span>{% endif %}
-  </div></div></div>
-</section>
-
-<section class="card shadow-sm mb-4">
-  <div class="card-header"><h2 class="h5 mb-0">Tus tareas</h2></div>
-  <div class="list-group list-group-flush">
-    {% for tarea in tareas %}
-      <div class="list-group-item d-flex justify-content-between align-items-center gap-3">
-        <div><strong>{{ tarea.titulo }}</strong>{% if tarea.descripcion %}<div class="text-secondary">{{ tarea.descripcion }}</div>{% endif %}<div class="small">Estado: {{ tarea.get_estado_display }}</div></div>
-        <form method="post">
-          {% csrf_token %}
-          <input type="hidden" name="tarea_id" value="{{ tarea.pk }}">
-          <button class="btn btn-sm {% if tarea.estado == 'COMPLETADA' %}btn-outline-secondary{% else %}btn-primary{% endif %}" type="submit">{% if tarea.estado == 'COMPLETADA' %}Marcar pendiente{% else %}Marcar completada{% endif %}</button>
-        </form>
+<section class="row g-4 mb-4">
+  <div class="col-lg-7">
+    <article class="card h-100 overflow-hidden">
+      <div class="card-body p-4 p-lg-5">
+        <div class="module-icon mb-3"><i class="bi bi-calendar-event"></i></div>
+        <span class="small text-secondary text-uppercase fw-semibold">Próximo evento</span>
+        <h2 class="display-6 fw-bold mt-1 mb-4">{{ asado.titulo }}</h2>
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="d-flex gap-3 align-items-start">
+              <i class="bi bi-calendar3 text-success fs-5"></i>
+              <div><span class="small text-secondary d-block">Fecha y hora</span><strong>{{ asado.fecha_evento|date:"l d F Y, H:i" }}</strong></div>
+            </div>
+          </div>
+          <div class="col-sm-6">
+            <div class="d-flex gap-3 align-items-start">
+              <i class="bi bi-geo-alt text-success fs-5"></i>
+              <div><span class="small text-secondary d-block">Lugar</span><strong>{{ asado.lugar|default:"Por confirmar" }}</strong></div>
+            </div>
+          </div>
+        </div>
+        {% if asado.notas %}
+          <hr class="my-4">
+          <h3 class="h6 fw-bold">Información adicional</h3>
+          <p class="text-secondary mb-0">{{ asado.notas|linebreaksbr }}</p>
+        {% endif %}
       </div>
-    {% empty %}
-      <div class="list-group-item text-secondary">No tienes tareas asignadas.</div>
-    {% endfor %}
+    </article>
+  </div>
+
+  <div class="col-lg-5">
+    <article class="card h-100">
+      <div class="card-header d-flex align-items-center gap-2">
+        <span class="module-icon"><i class="bi bi-person-badge"></i></span>
+        <div><h2 class="h5 fw-bold mb-0">Tus roles</h2><span class="small text-secondary">Responsabilidades asignadas</span></div>
+      </div>
+      <div class="card-body">
+        {% for rol in roles %}
+          <div class="d-flex gap-3 {% if not forloop.last %}mb-3{% endif %}">
+            <i class="bi bi-check-circle-fill text-success mt-1"></i>
+            <div>
+              <strong>{{ rol.nombre }}</strong>
+              {% if rol.descripcion %}<p class="small text-secondary mb-0 mt-1">{{ rol.descripcion }}</p>{% endif %}
+            </div>
+          </div>
+        {% empty %}
+          <p class="text-secondary mb-0">Todavía no tienes roles asignados para este evento.</p>
+        {% endfor %}
+      </div>
+    </article>
   </div>
 </section>
 
-<section class="card shadow-sm">
-  <div class="card-header"><h2 class="h5 mb-0">Compras planeadas</h2></div>
-  <div class="table-responsive">
-    <table class="table table-striped mb-0">
-      <thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio estimado</th><th>Responsable</th><th>Estado</th></tr></thead>
-      <tbody>
-        {% for item in items %}
-          <tr><td>{{ item.nombre_item }}</td><td>{{ item.cantidad }} {{ item.unidad }}</td><td>${{ item.subtotal_estimado|floatformat:2 }}</td><td>{{ item.responsable_compra|default:"Sin asignar" }}</td><td>{% if item.comprado %}Comprado{% else %}Planeado{% endif %}</td></tr>
-        {% empty %}
-          <tr><td colspan="5" class="text-secondary">Todavía no hay compras planeadas.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
+<section class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div><h2 class="h5 fw-bold mb-1">Tus tareas</h2><span class="small text-secondary">Solo tú puedes ver las tareas que te asignaron.</span></div>
+    <span class="badge rounded-pill text-bg-light border text-dark">{{ tareas|length }}</span>
+  </div>
+  <div class="list-group list-group-flush">
+    {% for tarea in tareas %}
+      <article class="list-group-item p-3 p-md-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+          <div class="d-flex gap-3">
+            <span class="module-icon flex-shrink-0"><i class="bi bi-check2-square"></i></span>
+            <div>
+              <h3 class="h6 fw-bold mb-1">{{ tarea.titulo }}</h3>
+              {% if tarea.descripcion %}<p class="text-secondary mb-0">{{ tarea.descripcion }}</p>{% endif %}
+            </div>
+          </div>
+          <span class="badge rounded-pill {% if tarea.estado == 'COMPLETADA' %}text-bg-success{% elif tarea.estado == 'EN_PROGRESO' %}text-bg-primary{% else %}text-bg-warning{% endif %}">{{ tarea.get_estado_display }}</span>
+        </div>
+      </article>
+    {% empty %}
+      <div class="text-center text-secondary py-5 px-3">
+        <i class="bi bi-check2-square fs-3 d-block mb-2"></i>
+        Aún no tienes tareas asignadas.
+      </div>
+    {% endfor %}
   </div>
 </section>
 {% endblock %}

@@ -27,6 +27,17 @@ urlpatterns = [
         views.alternar_estado_evento,
         name='alternar_estado_evento',
     ),
+    path('panel/roles/', views.gestionar_roles, name='gestionar_roles'),
+    path(
+        'panel/roles/<int:pk>/editar/',
+        views.editar_rol,
+        name='editar_rol',
+    ),
+    path(
+        'panel/roles/<int:pk>/estado/',
+        views.alternar_estado_rol,
+        name='alternar_estado_rol',
+    ),
     path('panel/invitados/', views.gestionar_invitados, name='gestionar_invitados'),
     path(
         'panel/invitados/<int:pk>/editar/',

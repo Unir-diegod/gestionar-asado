@@ -18,11 +18,18 @@ coordinar compras y saber quién lleva qué.
 - **Panel del organizador:** acceso privado, resumen del evento y navegación por módulos.
 - **Varios eventos:** crea eventos, selecciona cuál administrar y conserva el historial.
 - **Invitados y cuotas:** administra contactos y pagos, reparte el presupuesto y comparte enlaces únicos.
-- **Cuenta del invitado:** consulta su cuota, compras planeadas y tareas desde un enlace UUID, sin crear una cuenta.
+- **Roles del asado:** crea responsabilidades por evento, como cocinero o repartidor de bebidas, y asigna varios roles a cada invitado.
+- **Vista del invitado:** consulta la información del evento, sus roles y sus tareas desde un enlace UUID, sin crear una cuenta ni iniciar sesión.
 - **Compras:** estima cantidades y costos, asigna responsables y marca artículos comprados.
 - **Tareas:** asigna responsabilidades y sigue su estado.
 - **Baja lógica:** inhabilita y reactiva registros sin borrar sus datos. Los invitados inactivos no pueden usar su enlace.
 - **Interfaz adaptable:** Django Templates con Bootstrap 5 y navegación para móviles.
+
+## Roles y acceso
+
+- **Administrador:** las rutas de gestión requieren autenticación y pertenecer al grupo Django `Administrador`. Los superusuarios tienen acceso automáticamente. La migración de roles crea el grupo; un superusuario puede asignar otros usuarios a este grupo desde `/admin/auth/user/`.
+- **Invitado:** no es una cuenta Django ni necesita sesión. El enlace UUID identifica a un solo invitado y da acceso de solo lectura a la información del evento, sus propios roles y sus tareas. Las solicitudes `POST` al enlace se rechazan.
+- **Roles del asado:** son responsabilidades configurables por evento. Un invitado puede tener varios; se administran desde el panel y se muestran en su vista privada.
 
 ## Tecnologías
 
@@ -88,6 +95,7 @@ Abre estas rutas en el navegador:
 | `http://127.0.0.1:8000/login/` | Inicio de sesión del organizador |
 | `http://127.0.0.1:8000/panel/` | Dashboard y módulos de gestión |
 | `http://127.0.0.1:8000/panel/evento/` | Crear, editar y administrar eventos |
+| `http://127.0.0.1:8000/panel/roles/` | Crear responsabilidades y asignarlas a invitados |
 | `http://127.0.0.1:8000/admin/` | Administración de Django |
 | `/invitado/<token-uuid>/` | Vista privada del invitado, usando el enlace que genera la app |
 
@@ -111,6 +119,7 @@ asado_app/
   templates/asado_app/  Plantillas HTML y módulos de la interfaz
   forms.py              Formularios Bootstrap
   models.py             Eventos, invitados, compras y tareas
+  permissions.py        Autorización del grupo administrador
   tests.py              Pruebas de modelos, vistas y CRUD
   urls.py               Rutas de la aplicación
   views.py              Dashboard, módulos y vista de invitado

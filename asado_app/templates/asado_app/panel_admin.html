@@ -93,6 +93,15 @@
       </a>
     </div>
     <div class="col-md-6 col-xl-3">
+      <a class="card module-card" href="{% url 'gestionar_roles' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+        <div class="card-body">
+          <span class="module-icon mb-3"><i class="bi bi-person-badge"></i></span>
+          <h3 class="h6 fw-bold">Roles del asado</h3>
+          <p class="small text-secondary mb-0">Define responsabilidades y asígnalas a los invitados.</p>
+        </div>
+      </a>
+    </div>
+    <div class="col-md-6 col-xl-3">
       <a class="card module-card" href="{% url 'gestionar_invitados' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
         <div class="card-body">
           <span class="module-icon mb-3"><i class="bi bi-people"></i></span>

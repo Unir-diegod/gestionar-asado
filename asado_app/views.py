@@ -2,15 +2,25 @@ from decimal import Decimal
 from urllib.parse import urlencode
 
 from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import HttpResponseBadRequest, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.views.decorators.http import (
+    require_GET,
+    require_POST,
+    require_http_methods,
+)
 
-from .forms import AsadoForm, InvitadoForm, ItemCompraForm, TareaForm
-from .models import Asado, Invitado, ItemCompra, Tarea
+from .forms import (
+    AsadoForm,
+    InvitadoForm,
+    ItemCompraForm,
+    RolAsadoForm,
+    TareaForm,
+)
+from .models import Asado, Invitado, ItemCompra, RolAsado, Tarea
+from .permissions import administrador_requerido
 
 
 def _asado_actual(request):
@@ -64,7 +74,7 @@ def _render_editor(request, asado, form, titulo, descripcion, cancel_url):
     )
 
 
-@login_required
+@administrador_requerido
 @require_GET
 def panel_admin(request):
     asado = _asado_actual(request)
@@ -119,7 +129,7 @@ def panel_admin(request):
     return render(request, 'asado_app/panel_admin.html', contexto)
 
 
-@login_required
+@administrador_requerido
 @require_GET
 def gestionar_evento(request):
     return render(
@@ -132,7 +142,7 @@ def gestionar_evento(request):
     )
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def crear_evento(request):
     form = AsadoForm(request.POST if request.method == 'POST' else None)
@@ -150,7 +160,7 @@ def crear_evento(request):
     )
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def editar_evento(request, pk):
     evento = get_object_or_404(Asado, pk=pk)
@@ -172,7 +182,7 @@ def editar_evento(request, pk):
     )
 
 
-@login_required
+@administrador_requerido
 @require_POST
 def alternar_estado_evento(request, pk):
     evento = get_object_or_404(Asado, pk=pk)
@@ -188,11 +198,93 @@ def alternar_estado_evento(request, pk):
     return redirect('gestionar_evento')
 
 
-@login_required
+@administrador_requerido
+@require_http_methods(['GET', 'POST'])
+def gestionar_roles(request):
+    asado = _asado_actual(request)
+    form = RolAsadoForm(
+        request.POST if request.method == 'POST' else None,
+        asado=asado,
+    )
+
+    if request.method == 'POST':
+        if asado is None:
+            messages.error(request, 'Primero crea o activa un evento.')
+            return redirect('gestionar_evento')
+        if form.is_valid():
+            rol = form.save(commit=False)
+            rol.asado = asado
+            rol.save()
+            messages.success(request, f'Se creó el rol «{rol.nombre}».')
+            return _redirigir_modulo('gestionar_roles', asado)
+
+    return render(
+        request,
+        'asado_app/gestionar_roles.html',
+        _contexto_admin(
+            asado,
+            form=form,
+            roles=(
+                asado.roles.filter(activo=True)
+                if asado else ()
+            ),
+            roles_inactivos=(
+                asado.roles.filter(activo=False)
+                if asado else ()
+            ),
+        ),
+    )
+
+
+@administrador_requerido
+@require_http_methods(['GET', 'POST'])
+def editar_rol(request, pk):
+    rol = get_object_or_404(
+        RolAsado.objects.select_related('asado').filter(asado__activo=True),
+        pk=pk,
+    )
+    form = RolAsadoForm(
+        request.POST if request.method == 'POST' else None,
+        instance=rol,
+        asado=rol.asado,
+    )
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, 'Se actualizaron los datos del rol.')
+        return _redirigir_modulo('gestionar_roles', rol.asado)
+    return _render_editor(
+        request,
+        rol.asado,
+        form,
+        'Editar rol',
+        'Actualiza el nombre o la descripción de esta responsabilidad.',
+        _url_modulo('gestionar_roles', rol.asado),
+    )
+
+
+@administrador_requerido
+@require_POST
+def alternar_estado_rol(request, pk):
+    rol = get_object_or_404(
+        RolAsado.objects.select_related('asado').filter(asado__activo=True),
+        pk=pk,
+    )
+    rol.activo = not rol.activo
+    rol.save(update_fields=('activo',))
+    mensaje = (
+        f'«{rol.nombre}» está activo nuevamente.'
+        if rol.activo
+        else f'«{rol.nombre}» quedó inhabilitado.'
+    )
+    messages.success(request, mensaje)
+    return _redirigir_modulo('gestionar_roles', rol.asado)
+
+
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def gestionar_invitados(request):
     asado = _asado_actual(request)
-    form = InvitadoForm()
+    form = InvitadoForm(asado=asado)
 
     if request.method == 'POST':
         if asado is None:
@@ -201,11 +293,12 @@ def gestionar_invitados(request):
 
         action = request.POST.get('action')
         if action == 'agregar_invitado':
-            form = InvitadoForm(request.POST)
+            form = InvitadoForm(request.POST, asado=asado)
             if form.is_valid():
                 invitado = form.save(commit=False)
                 invitado.asado = asado
                 invitado.save()
+                form.save_m2m()
                 messages.success(request, 'Se agregó el invitado.')
                 return _redirigir_modulo('gestionar_invitados', asado)
         elif action == 'alternar_pago':
@@ -259,7 +352,7 @@ def gestionar_invitados(request):
     )
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def editar_invitado(request, pk):
     invitado = get_object_or_404(
@@ -269,6 +362,7 @@ def editar_invitado(request, pk):
     form = InvitadoForm(
         request.POST if request.method == 'POST' else None,
         instance=invitado,
+        asado=invitado.asado,
     )
     if request.method == 'POST' and form.is_valid():
         form.save()
@@ -284,7 +378,7 @@ def editar_invitado(request, pk):
     )
 
 
-@login_required
+@administrador_requerido
 @require_POST
 def alternar_estado_invitado(request, pk):
     invitado = get_object_or_404(
@@ -303,7 +397,7 @@ def alternar_estado_invitado(request, pk):
     return _redirigir_modulo('gestionar_invitados', invitado.asado)
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def gestionar_compras(request):
     asado = _asado_actual(request)
@@ -349,7 +443,7 @@ def gestionar_compras(request):
     )
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def editar_compra(request, pk):
     item = get_object_or_404(
@@ -375,7 +469,7 @@ def editar_compra(request, pk):
     )
 
 
-@login_required
+@administrador_requerido
 @require_POST
 def alternar_estado_compra(request, pk):
     item = get_object_or_404(
@@ -389,7 +483,7 @@ def alternar_estado_compra(request, pk):
     return _redirigir_modulo('gestionar_compras', item.asado)
 
 
-@login_required
+@administrador_requerido
 @require_POST
 def alternar_compra_realizada(request, pk):
     item = get_object_or_404(
@@ -408,7 +502,7 @@ def alternar_compra_realizada(request, pk):
     return _redirigir_modulo('gestionar_compras', item.asado)
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def gestionar_tareas(request):
     asado = _asado_actual(request)
@@ -447,7 +541,7 @@ def gestionar_tareas(request):
     )
 
 
-@login_required
+@administrador_requerido
 @require_http_methods(['GET', 'POST'])
 def editar_tarea(request, pk):
     tarea = get_object_or_404(
@@ -473,7 +567,7 @@ def editar_tarea(request, pk):
     )
 
 
-@login_required
+@administrador_requerido
 @require_POST
 def alternar_estado_tarea(request, pk):
     tarea = get_object_or_404(
@@ -487,7 +581,7 @@ def alternar_estado_tarea(request, pk):
     return _redirigir_modulo('gestionar_tareas', tarea.asado)
 
 
-@require_http_methods(['GET', 'POST'])
+@require_GET
 def vista_invitado(request, token):
     invitado = get_object_or_404(
         Invitado.objects.select_related('asado').filter(
@@ -497,34 +591,16 @@ def vista_invitado(request, token):
         token_acceso=token,
     )
 
-    if request.method == 'POST':
-        tarea_id = request.POST.get('tarea_id')
-        if not tarea_id:
-            return HttpResponseBadRequest('Falta el identificador de la tarea.')
-        tarea = get_object_or_404(
-            Tarea.objects.filter(activo=True),
-            pk=tarea_id,
-            asado=invitado.asado,
-            asignada_a=invitado,
-        )
-        tarea.estado = (
-            Tarea.Estado.PENDIENTE
-            if tarea.estado == Tarea.Estado.COMPLETADA
-            else Tarea.Estado.COMPLETADA
-        )
-        tarea.save(update_fields=('estado',))
-        messages.success(request, 'Se actualizó el estado de la tarea.')
-        return redirect('vista_invitado', token=invitado.token_acceso)
-
     return render(
         request,
         'asado_app/invitado_dashboard.html',
         {
             'invitado': invitado,
             'asado': invitado.asado,
-            'items': invitado.asado.items_compra.filter(
-                activo=True
-            ).select_related('responsable_compra'),
+            'roles': invitado.roles.filter(
+                asado=invitado.asado,
+                activo=True,
+            ),
             'tareas': invitado.tareas_asignadas.filter(
                 asado=invitado.asado,
                 activo=True,

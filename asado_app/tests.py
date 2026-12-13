@@ -1,11 +1,22 @@
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Asado, Invitado, ItemCompra, Tarea
+from .models import Asado, Invitado, ItemCompra, RolAsado, Tarea
+from .permissions import ADMIN_GROUP_NAME
+
+
+def create_administrator(username='organizador'):
+    user = get_user_model().objects.create_user(
+        username=username,
+        password='test-password',
+    )
+    user.groups.add(Group.objects.get(name=ADMIN_GROUP_NAME))
+    return user
 
 
 class AsadoModelTests(TestCase):
@@ -65,34 +76,47 @@ class GuestViewTests(TestCase):
             asado=self.asado,
             nombre='Ana',
         )
+        self.rol = RolAsado.objects.create(
+            asado=self.asado,
+            nombre='Cocinera',
+            descripcion='Apoya con la preparación.',
+        )
+        self.invitado.roles.add(self.rol)
         self.tarea = Tarea.objects.create(
             asado=self.asado,
             titulo='Llevar hielo',
             asignada_a=self.invitado,
         )
 
-    def test_guest_page_is_public_and_can_toggle_own_task(self):
+    def test_guest_page_is_public_read_only_and_shows_own_roles_and_tasks(self):
         url = reverse('vista_invitado', args=(self.invitado.token_acceso,))
 
         response = self.client.get(url)
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Cocinera')
+        self.assertContains(response, 'Llevar hielo')
+        self.assertNotContains(response, 'Tu cuota')
+        self.assertNotContains(response, 'Compras planeadas')
 
         response = self.client.post(url, {'tarea_id': self.tarea.pk})
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 405)
         self.tarea.refresh_from_db()
-        self.assertEqual(self.tarea.estado, Tarea.Estado.COMPLETADA)
+        self.assertEqual(self.tarea.estado, Tarea.Estado.PENDIENTE)
 
     def test_admin_panel_requires_authentication(self):
-        response = self.client.get(reverse('panel_admin'))
-
-        self.assertEqual(response.status_code, 302)
-        self.assertIn('/login/', response['Location'])
+        for route_name in (
+            'panel_admin',
+            'crear_evento',
+            'gestionar_roles',
+            'gestionar_invitados',
+        ):
+            with self.subTest(route=route_name):
+                response = self.client.get(reverse(route_name))
+                self.assertEqual(response.status_code, 302)
+                self.assertIn('/login/', response['Location'])
 
     def test_project_login_page_uses_branded_template_and_redirects(self):
-        get_user_model().objects.create_user(
-            username='organizador',
-            password='test-password',
-        )
+        create_administrator()
 
         response = self.client.get(reverse('login'))
         self.assertEqual(response.status_code, 200)
@@ -123,10 +147,7 @@ class GuestViewTests(TestCase):
         )
 
     def test_authenticated_admin_panel_renders(self):
-        user = get_user_model().objects.create_user(
-            username='organizador',
-            password='test-password',
-        )
+        user = create_administrator()
         self.client.force_login(user)
 
         response = self.client.get(reverse('panel_admin'))
@@ -135,10 +156,7 @@ class GuestViewTests(TestCase):
         self.assertContains(response, 'Módulos de gestión')
 
     def test_management_modules_have_separate_pages(self):
-        user = get_user_model().objects.create_user(
-            username='organizador',
-            password='test-password',
-        )
+        user = create_administrator()
         self.client.force_login(user)
 
         for route_name in (
@@ -155,10 +173,7 @@ class GuestViewTests(TestCase):
         self.asado.presupuesto_objetivo = Decimal('100.01')
         self.asado.save()
         Invitado.objects.create(asado=self.asado, nombre='Luis')
-        user = get_user_model().objects.create_user(
-            username='organizador',
-            password='test-password',
-        )
+        user = create_administrator()
         self.client.force_login(user)
 
         response = self.client.post(
@@ -186,14 +201,46 @@ class GuestViewTests(TestCase):
             asignada_a=other_guest,
         )
 
+        response = self.client.get(
+            reverse('vista_invitado', args=(self.invitado.token_acceso,))
+        )
+        self.assertNotContains(response, 'Otra tarea')
         response = self.client.post(
             reverse('vista_invitado', args=(self.invitado.token_acceso,)),
             {'tarea_id': other_task.pk},
         )
 
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 405)
         other_task.refresh_from_db()
         self.assertEqual(other_task.estado, Tarea.Estado.PENDIENTE)
+
+    def test_regular_user_cannot_login_or_use_admin_routes(self):
+        user = get_user_model().objects.create_user(
+            username='usuario-sin-rol',
+            password='test-password',
+        )
+        response = self.client.post(
+            reverse('login'),
+            {'username': user.username, 'password': 'test-password'},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'grupo administrador')
+
+        self.client.force_login(user)
+        response = self.client.get(reverse('panel_admin'))
+        self.assertEqual(response.status_code, 403)
+        response = self.client.post(
+            reverse('crear_evento'),
+            {
+                'titulo': 'No autorizado',
+                'fecha_evento': '2030-07-14T12:30',
+                'lugar': 'Bogotá',
+                'presupuesto_objetivo': '100.00',
+                'notas': '',
+            },
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertFalse(Asado.objects.filter(titulo='No autorizado').exists())
 
 
 class ManagementCrudTests(TestCase):
@@ -204,10 +251,7 @@ class ManagementCrudTests(TestCase):
             lugar='Bogotá',
             presupuesto_objetivo=Decimal('120.00'),
         )
-        user = get_user_model().objects.create_user(
-            username='organizador',
-            password='test-password',
-        )
+        user = create_administrator()
         self.client.force_login(user)
         self.query = '?asado={}'.format(self.asado.pk)
 
@@ -357,3 +401,88 @@ class ManagementCrudTests(TestCase):
         self.assertContains(response, 'Compras inhabilitadas')
         response = self.client.get(reverse('gestionar_tareas') + self.query)
         self.assertContains(response, 'Tareas inhabilitadas')
+
+    def test_roles_are_event_scoped_assignable_and_manageable(self):
+        response = self.client.post(
+            reverse('gestionar_roles') + self.query,
+            {
+                'nombre': 'Repartidor de bebidas',
+                'descripcion': 'Entrega bebidas a los invitados.',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        rol = RolAsado.objects.get(nombre='Repartidor de bebidas')
+        response = self.client.get(reverse('gestionar_roles') + self.query)
+        self.assertContains(response, 'Responsabilidades activas')
+        self.assertContains(response, 'Repartidor de bebidas')
+
+        response = self.client.post(
+            reverse('editar_rol', args=(rol.pk,)),
+            {
+                'nombre': 'Encargado de bebidas',
+                'descripcion': 'Entrega bebidas a los invitados.',
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        rol.refresh_from_db()
+        self.assertEqual(rol.nombre, 'Encargado de bebidas')
+
+        invitados = []
+        for nombre in ('Ana', 'Luis'):
+            response = self.client.post(
+                reverse('gestionar_invitados') + self.query,
+                {
+                    'action': 'agregar_invitado',
+                    'nombre': nombre,
+                    'telefono': '',
+                    'cuota_asignada': '20.00',
+                    'roles': [str(rol.pk)],
+                },
+            )
+            self.assertEqual(response.status_code, 302)
+            invitados.append(Invitado.objects.get(nombre=nombre))
+
+        for invitado in invitados:
+            self.assertIn(rol, invitado.roles.all())
+
+        guest_page = self.client.get(
+            reverse('vista_invitado', args=(invitados[0].token_acceso,))
+        )
+        self.assertContains(guest_page, 'Encargado de bebidas')
+        self.assertContains(guest_page, 'Entrega bebidas a los invitados.')
+
+        self.client.post(
+            reverse('alternar_estado_rol', args=(rol.pk,))
+        )
+        rol.refresh_from_db()
+        self.assertFalse(rol.activo)
+        self.client.get(reverse('gestionar_roles') + self.query)
+        self.client.logout()
+        guest_page = self.client.get(
+            reverse('vista_invitado', args=(invitados[0].token_acceso,))
+        )
+        self.assertNotContains(guest_page, 'Encargado de bebidas')
+
+    def test_guest_role_form_rejects_role_from_another_event(self):
+        another_asado = Asado.objects.create(
+            titulo='Otro evento',
+            fecha_evento=timezone.now(),
+        )
+        other_role = RolAsado.objects.create(
+            asado=another_asado,
+            nombre='Cocinero',
+        )
+        response = self.client.post(
+            reverse('gestionar_invitados') + self.query,
+            {
+                'action': 'agregar_invitado',
+                'nombre': 'Invitado inválido',
+                'telefono': '',
+                'cuota_asignada': '10.00',
+                'roles': [str(other_role.pk)],
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(
+            Invitado.objects.filter(nombre='Invitado inválido').exists()
+        )

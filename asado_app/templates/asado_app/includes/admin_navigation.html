@@ -6,6 +6,9 @@
   <a class="nav-link {% if request.resolver_match.url_name == 'gestionar_evento' or request.resolver_match.url_name == 'crear_evento' or request.resolver_match.url_name == 'editar_evento' %}active{% endif %}" href="{% url 'gestionar_evento' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
     <i class="bi bi-calendar-event"></i><span>Evento</span>
   </a>
+  <a class="nav-link {% if 'rol' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'gestionar_roles' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+    <i class="bi bi-person-badge"></i><span>Roles del asado</span>
+  </a>
   <a class="nav-link {% if 'invitado' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'gestionar_invitados' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
     <i class="bi bi-people"></i><span>Invitados y cuotas</span>
   </a>

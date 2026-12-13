@@ -2,7 +2,8 @@ from django import forms
 from django.contrib.auth.forms import AuthenticationForm
 from django.db.models import Q
 
-from .models import Asado, Invitado, ItemCompra, Tarea
+from .models import Asado, Invitado, ItemCompra, RolAsado, Tarea
+from .permissions import ADMIN_GROUP_NAME
 
 
 class OrganizadorLoginForm(AuthenticationForm):
@@ -19,6 +20,17 @@ class OrganizadorLoginForm(AuthenticationForm):
             'class': 'form-control',
             'autocomplete': 'current-password',
         })
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not (
+            user.is_superuser
+            or user.groups.filter(name=ADMIN_GROUP_NAME).exists()
+        ):
+            raise forms.ValidationError(
+                'Esta cuenta no pertenece al grupo administrador.',
+                code='no_administrator_role',
+            )
 
 
 class BootstrapModelForm(forms.ModelForm):
@@ -64,7 +76,57 @@ class AsadoForm(BootstrapModelForm):
 class InvitadoForm(BootstrapModelForm):
     class Meta:
         model = Invitado
-        fields = ('nombre', 'telefono', 'cuota_asignada')
+        fields = ('nombre', 'telefono', 'cuota_asignada', 'roles')
+        widgets = {
+            'roles': forms.SelectMultiple(attrs={'size': 4}),
+        }
+
+    def __init__(self, *args, asado=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if asado is None and self.instance.pk:
+            asado = self.instance.asado
+        if asado:
+            assigned_ids = (
+                self.instance.roles.values_list('pk', flat=True)
+                if self.instance.pk
+                else ()
+            )
+            roles = RolAsado.objects.filter(asado=asado)
+            self.fields['roles'].queryset = roles.filter(
+                Q(activo=True) | Q(pk__in=assigned_ids)
+            )
+        else:
+            self.fields['roles'].queryset = RolAsado.objects.none()
+
+
+class RolAsadoForm(BootstrapModelForm):
+    class Meta:
+        model = RolAsado
+        fields = ('nombre', 'descripcion')
+        widgets = {
+            'descripcion': forms.Textarea(attrs={'rows': 2}),
+        }
+
+    def __init__(self, *args, asado=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.asado = asado or (
+            self.instance.asado if self.instance.pk else None
+        )
+
+    def clean_nombre(self):
+        nombre = self.cleaned_data['nombre'].strip()
+        if self.asado:
+            roles = RolAsado.objects.filter(
+                asado=self.asado,
+                nombre__iexact=nombre,
+            )
+            if self.instance.pk:
+                roles = roles.exclude(pk=self.instance.pk)
+            if roles.exists():
+                raise forms.ValidationError(
+                    'Ya existe un rol con ese nombre en este evento.'
+                )
+        return nombre
 
 
 class ItemCompraForm(BootstrapModelForm):

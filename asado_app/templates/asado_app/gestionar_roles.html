@@ -1,0 +1,101 @@
+{% extends "asado_app/base.html" %}
+
+{% block title %}Roles del asado | Gestión{% endblock %}
+{% block page_title %}Roles del asado{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Roles del asado</h1>
+    <p>Define responsabilidades como cocinero o repartidor de bebidas y asígnalas a los invitados.</p>
+  </div>
+  {% if asado %}<span class="badge rounded-pill text-bg-light border text-dark">{{ asado.titulo }}</span>{% endif %}
+</div>
+
+{% if asado %}
+  <section class="row g-4">
+    <div class="col-xl-4">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="h6 fw-bold mb-0">Crear responsabilidad</h2>
+        </div>
+        <div class="card-body">
+          <form method="post">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            <button class="btn btn-success w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Crear rol</button>
+          </form>
+          <p class="small text-secondary mt-3 mb-0">Cada invitado puede tener varios roles. Asígnalos desde el módulo de invitados.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-8">
+      <section class="card">
+        <div class="card-header d-flex justify-content-between align-items-center gap-2">
+          <div>
+            <h2 class="h6 fw-bold mb-1">Responsabilidades activas</h2>
+            <span class="small text-secondary">Disponibles para asignar en este evento.</span>
+          </div>
+          <span class="badge rounded-pill text-bg-light border text-dark">{{ roles|length }}</span>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for rol in roles %}
+            <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-3 p-3">
+              <div class="d-flex align-items-start gap-3">
+                <span class="module-icon flex-shrink-0"><i class="bi bi-person-badge"></i></span>
+                <div>
+                  <strong>{{ rol.nombre }}</strong>
+                  {% if rol.descripcion %}<p class="small text-secondary mb-0 mt-1">{{ rol.descripcion }}</p>{% endif %}
+                </div>
+              </div>
+              <div class="d-flex gap-2 ms-auto">
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'editar_rol' rol.pk %}">Editar</a>
+                <form method="post" action="{% url 'alternar_estado_rol' rol.pk %}">
+                  {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Inhabilitar</button>
+                </form>
+              </div>
+            </div>
+          {% empty %}
+            <div class="text-center text-secondary py-5 px-3">
+              <i class="bi bi-person-badge fs-3 d-block mb-2"></i>
+              Aún no hay roles. Puedes empezar con “Cocinero” o “Repartidor de bebidas”.
+            </div>
+          {% endfor %}
+        </div>
+      </section>
+    </div>
+  </section>
+
+  {% if roles_inactivos %}
+    <details class="card mt-4">
+      <summary class="card-header fw-semibold">Roles inhabilitados ({{ roles_inactivos|length }})</summary>
+      <div class="list-group list-group-flush">
+        {% for rol in roles_inactivos %}
+          <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <div><strong>{{ rol.nombre }}</strong>{% if rol.descripcion %}<span class="small text-secondary d-block">{{ rol.descripcion }}</span>{% endif %}</div>
+            <div class="d-flex gap-2">
+              <a class="btn btn-sm btn-outline-secondary" href="{% url 'editar_rol' rol.pk %}">Editar</a>
+              <form method="post" action="{% url 'alternar_estado_rol' rol.pk %}">
+                {% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Activar</button>
+              </form>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </details>
+  {% endif %}
+{% else %}
+  <div class="alert alert-info border-0 shadow-sm">
+    Primero crea o activa un evento para configurar sus roles.
+    <a class="alert-link" href="{% url 'gestionar_evento' %}">Ir a eventos</a>.
+  </div>
+{% endif %}
+{% endblock %}

@@ -58,6 +58,31 @@ class Asado(models.Model):
         return total if total is not None else Decimal('0.00')
 
 
+class RolAsado(models.Model):
+    asado = models.ForeignKey(
+        Asado,
+        on_delete=models.CASCADE,
+        related_name='roles',
+    )
+    nombre = models.CharField(max_length=80)
+    descripcion = models.TextField(blank=True, default='')
+    activo = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ('nombre', 'pk')
+        verbose_name = 'rol del asado'
+        verbose_name_plural = 'roles del asado'
+        constraints = [
+            models.UniqueConstraint(
+                fields=('asado', 'nombre'),
+                name='rol_asado_nombre_unique',
+            ),
+        ]
+
+    def __str__(self):
+        return self.nombre
+
+
 class Invitado(models.Model):
     asado = models.ForeignKey(
         Asado,
@@ -80,6 +105,11 @@ class Invitado(models.Model):
     cuota_pagada = models.BooleanField(default=False)
     fecha_pago = models.DateField(null=True, blank=True)
     activo = models.BooleanField(default=True)
+    roles = models.ManyToManyField(
+        RolAsado,
+        blank=True,
+        related_name='invitados',
+    )
 
     class Meta:
         ordering = ('nombre', 'pk')
