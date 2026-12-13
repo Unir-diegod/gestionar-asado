@@ -28,8 +28,11 @@ coordinar compras y saber quién lleva qué.
 ## Roles y acceso
 
 - **Administrador:** las rutas de gestión requieren autenticación y pertenecer al grupo Django `Administrador`. Los superusuarios tienen acceso automáticamente. La migración de roles crea el grupo; un superusuario puede asignar otros usuarios a este grupo desde `/admin/auth/user/`.
+- **Gestor con Django Admin:** el grupo `invitado_administrador` permite iniciar sesión en la app y administrar sus módulos. Para entrar también a `/admin/`, el usuario debe tener `is_staff=True`. Allí puede gestionar los modelos de `asado_app`, pero no administrar usuarios/grupos ni borrar registros.
 - **Invitado:** no es una cuenta Django ni necesita sesión. El enlace UUID identifica a un solo invitado y da acceso de solo lectura a la información del evento, sus propios roles y sus tareas. Las solicitudes `POST` al enlace se rechazan.
 - **Roles del asado:** son responsabilidades configurables por evento. Un invitado puede tener varios; se administran desde el panel y se muestran en su vista privada.
+
+La migración crea los grupos `Administrador` e `invitado_administrador`. Un superusuario puede asignar el segundo grupo y activar `is_staff` desde `/admin/auth/user/`. El grupo no recibe permisos para editar usuarios ni grupos de Django.
 
 ## Tecnologías
 

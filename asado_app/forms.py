@@ -3,7 +3,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from django.db.models import Q
 
 from .models import Asado, Invitado, ItemCompra, RolAsado, Tarea
-from .permissions import ADMIN_GROUP_NAME
+from .permissions import usuario_puede_administrar
 
 
 class OrganizadorLoginForm(AuthenticationForm):
@@ -23,12 +23,9 @@ class OrganizadorLoginForm(AuthenticationForm):
 
     def confirm_login_allowed(self, user):
         super().confirm_login_allowed(user)
-        if not (
-            user.is_superuser
-            or user.groups.filter(name=ADMIN_GROUP_NAME).exists()
-        ):
+        if not usuario_puede_administrar(user):
             raise forms.ValidationError(
-                'Esta cuenta no pertenece al grupo administrador.',
+                'Esta cuenta no tiene un rol de acceso al panel.',
                 code='no_administrator_role',
             )
 

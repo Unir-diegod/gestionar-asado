@@ -7,7 +7,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import Asado, Invitado, ItemCompra, RolAsado, Tarea
-from .permissions import ADMIN_GROUP_NAME
+from .permissions import (
+    ADMIN_GROUP_NAME,
+    INVITED_ADMIN_GROUP_NAME,
+)
 
 
 def create_administrator(username='organizador'):
@@ -16,6 +19,16 @@ def create_administrator(username='organizador'):
         password='test-password',
     )
     user.groups.add(Group.objects.get(name=ADMIN_GROUP_NAME))
+    return user
+
+
+def create_invitado_administrador(username='gestor'):
+    user = get_user_model().objects.create_user(
+        username=username,
+        password='test-password',
+        is_staff=True,
+    )
+    user.groups.add(Group.objects.get(name=INVITED_ADMIN_GROUP_NAME))
     return user
 
 
@@ -155,6 +168,50 @@ class GuestViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Módulos de gestión')
 
+    def test_invitado_administrador_can_login_and_use_django_admin_safely(self):
+        user = create_invitado_administrador()
+        asado = Asado.objects.create(
+            titulo='Evento administrable',
+            fecha_evento=timezone.now(),
+        )
+
+        response = self.client.post(
+            reverse('login'),
+            {'username': user.username, 'password': 'test-password'},
+        )
+        self.assertRedirects(
+            response,
+            reverse('panel_admin'),
+            fetch_redirect_response=False,
+        )
+        for route_name in (
+            'gestionar_evento',
+            'gestionar_roles',
+            'gestionar_invitados',
+            'gestionar_compras',
+            'gestionar_tareas',
+        ):
+            with self.subTest(route=route_name):
+                self.assertEqual(
+                    self.client.get(reverse(route_name)).status_code,
+                    200,
+                )
+        self.assertEqual(self.client.get('/admin/').status_code, 200)
+        self.assertEqual(
+            self.client.get('/admin/asado_app/asado/').status_code,
+            200,
+        )
+        self.assertEqual(
+            self.client.get('/admin/auth/user/').status_code,
+            403,
+        )
+        self.assertEqual(
+            self.client.get(
+                reverse('admin:asado_app_asado_delete', args=(asado.pk,))
+            ).status_code,
+            403,
+        )
+
     def test_management_modules_have_separate_pages(self):
         user = create_administrator()
         self.client.force_login(user)
@@ -224,7 +281,7 @@ class GuestViewTests(TestCase):
             {'username': user.username, 'password': 'test-password'},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'grupo administrador')
+        self.assertContains(response, 'rol de acceso al panel')
 
         self.client.force_login(user)
         response = self.client.get(reverse('panel_admin'))
