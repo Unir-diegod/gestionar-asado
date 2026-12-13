@@ -1,0 +1,39 @@
+{% extends "asado_app/base.html" %}
+
+{% block title %}Iniciar sesión | Gestión del asado{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center align-items-center py-5" style="min-height: 70vh;">
+  <div class="col-12 col-sm-10 col-md-7 col-lg-5">
+    <div class="card border-0 shadow-sm">
+      <div class="card-body p-4 p-md-5">
+        <span class="badge rounded-pill text-bg-success mb-3">Acceso organizador</span>
+        <h1 class="h3 mb-2">Gestión del asado</h1>
+        <p class="text-secondary mb-4">Iniciar sesión en tu asado</p>
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger" role="alert">
+            {{ form.non_field_errors }}
+          </div>
+        {% endif %}
+
+        <form method="post">
+          {% csrf_token %}
+          {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+          <div class="mb-3">
+            <label class="form-label" for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+            {{ form.username }}
+            {% for error in form.username.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="mb-4">
+            <label class="form-label" for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+            {{ form.password }}
+            {% for error in form.password.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <button class="btn btn-success w-100" type="submit">Entrar al panel</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

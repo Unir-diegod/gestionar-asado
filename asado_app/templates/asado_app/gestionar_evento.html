@@ -1,0 +1,59 @@
+{% extends "asado_app/base.html" %}
+
+{% block title %}Eventos | Gestión del asado{% endblock %}
+{% block page_title %}Eventos{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Eventos</h1>
+    <p>Crea varios asados y elige cuál quieres administrar.</p>
+  </div>
+  <a class="btn btn-success" href="{% url 'crear_evento' %}"><i class="bi bi-plus-lg me-1"></i>Crear evento</a>
+</div>
+
+<section class="card">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div><h2 class="h6 fw-bold mb-1">Todos los eventos</h2><span class="small text-secondary">{{ eventos|length }} registros; inhabilitar conserva sus datos.</span></div>
+    <i class="bi bi-calendar2-week text-success fs-4"></i>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead><tr><th>Evento</th><th>Fecha</th><th>Presupuesto</th><th>Estado</th><th class="text-end">Acciones</th></tr></thead>
+      <tbody>
+        {% for evento in eventos %}
+          <tr>
+            <td><strong>{{ evento.titulo }}</strong><span class="small text-secondary d-block">{{ evento.lugar|default:"Lugar sin definir" }}</span></td>
+            <td class="text-nowrap">{{ evento.fecha_evento|date:"d/m/Y H:i" }}</td>
+            <td class="text-nowrap">${{ evento.presupuesto_objetivo|floatformat:2 }}</td>
+            <td>
+              {% if evento.activo %}
+                <span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Activo</span>
+                {% if asado and evento.pk == asado.pk %}<span class="badge rounded-pill text-bg-light border text-dark">Seleccionado</span>{% endif %}
+              {% else %}
+                <span class="badge rounded-pill text-bg-secondary">Inhabilitado</span>
+              {% endif %}
+            </td>
+            <td class="text-end">
+              <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                {% if evento.activo %}
+                  <a class="btn btn-sm btn-outline-success" href="{% url 'panel_admin' %}?asado={{ evento.pk }}">Gestionar</a>
+                {% endif %}
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'editar_evento' evento.pk %}">Editar</a>
+                <form method="post" action="{% url 'alternar_estado_evento' evento.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm {% if evento.activo %}btn-outline-danger{% else %}btn-outline-primary{% endif %}" type="submit">
+                    {% if evento.activo %}Inhabilitar{% else %}Activar{% endif %}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="5" class="text-center text-secondary py-5"><i class="bi bi-calendar-plus fs-3 d-block mb-2"></i>Aún no hay eventos. Crea el primero para comenzar.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

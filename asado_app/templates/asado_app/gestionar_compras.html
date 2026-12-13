@@ -1,0 +1,117 @@
+{% extends "asado_app/base.html" %}
+
+{% block title %}Compras | Gestión del asado{% endblock %}
+{% block page_title %}Compras planeadas{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Compras planeadas</h1>
+    <p>Organiza qué se necesita, cuánto cuesta y quién se encarga.</p>
+  </div>
+  {% if asado %}<span class="badge rounded-pill text-bg-light border text-dark align-self-center">{{ asado.titulo }}</span>{% endif %}
+</div>
+
+{% if asado %}
+  <section class="card border-0 mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+      <div><span class="stat-label">Total estimado</span><strong class="stat-value">${{ total_compras|floatformat:2 }}</strong></div>
+      <div class="text-md-end"><span class="stat-label d-block">Presupuesto objetivo</span><strong class="fs-4">${{ asado.presupuesto_objetivo|floatformat:2 }}</strong></div>
+    </div>
+  </section>
+
+  <section class="row g-4">
+    <div class="col-xl-4">
+      <div class="card">
+        <div class="card-header"><h2 class="h6 fw-bold mb-0">Agregar a la lista</h2></div>
+        <div class="card-body">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="agregar_item">
+            {{ form.non_field_errors }}
+            {% for field in form %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            <button class="btn btn-success w-100" type="submit"><i class="bi bi-plus-lg me-1"></i>Agregar compra</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-8">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <div><h2 class="h6 fw-bold mb-1">Lista de compras</h2><span class="small text-secondary">{{ items|length }} artículos planeados</span></div>
+          <i class="bi bi-basket2 text-success fs-4"></i>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>Artículo</th><th>Cantidad</th><th>Precio unitario</th><th>Subtotal</th><th>Responsable</th><th class="text-end">Acciones</th></tr></thead>
+            <tbody>
+              {% for item in items %}
+                <tr>
+                  <td><strong>{{ item.nombre_item }}</strong><span class="small text-secondary d-block">{% if item.comprado %}Comprado{% else %}Planeado{% endif %}</span></td>
+                  <td class="text-nowrap">{{ item.cantidad }} {{ item.unidad }}</td>
+                  <td class="text-nowrap">${{ item.precio_unitario_estimado|floatformat:2 }}</td>
+                  <td class="fw-semibold text-nowrap">${{ item.subtotal_estimado|floatformat:2 }}</td>
+                  <td>{{ item.responsable_compra|default:"Sin asignar" }}</td>
+                  <td class="text-end">
+                    <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                      <a class="btn btn-sm btn-outline-secondary" href="{% url 'editar_compra' item.pk %}">Editar</a>
+                      <form method="post" action="{% url 'alternar_compra_realizada' item.pk %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-success text-nowrap" type="submit">{% if item.comprado %}Marcar pendiente{% else %}Marcar comprado{% endif %}</button>
+                      </form>
+                      <form method="post" action="{% url 'alternar_estado_compra' item.pk %}">
+                        {% csrf_token %}<button class="btn btn-sm btn-outline-danger" type="submit">Inhabilitar</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="6" class="text-center text-secondary py-5"><i class="bi bi-basket fs-3 d-block mb-2"></i>Tu lista está vacía. Agrega los artículos que necesitarás.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {% if items_inactivos %}
+    <details class="card mt-4">
+      <summary class="card-header fw-semibold">Compras inhabilitadas ({{ items_inactivos|length }})</summary>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Artículo</th><th>Cantidad</th><th>Subtotal</th><th class="text-end">Acciones</th></tr></thead>
+          <tbody>
+            {% for item in items_inactivos %}
+              <tr>
+                <td><strong>{{ item.nombre_item }}</strong></td>
+                <td>{{ item.cantidad }} {{ item.unidad }}</td>
+                <td>${{ item.subtotal_estimado|floatformat:2 }}</td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-2">
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'editar_compra' item.pk %}">Editar</a>
+                    <form method="post" action="{% url 'alternar_estado_compra' item.pk %}">
+                      {% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Activar</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {% endif %}
+{% else %}
+  <div class="alert alert-info border-0 shadow-sm">
+    Primero necesitas configurar el evento. <a class="alert-link" href="{% url 'gestionar_evento' %}">Ir a configuración del evento</a>.
+  </div>
+{% endif %}
+{% endblock %}

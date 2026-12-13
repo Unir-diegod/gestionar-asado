@@ -1,0 +1,132 @@
+{% extends "asado_app/base.html" %}
+
+{% block title %}Invitados | Gestión del asado{% endblock %}
+{% block page_title %}Invitados y cuotas{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Invitados y cuotas</h1>
+    <p>Administra los aportes y comparte el enlace privado de cada persona.</p>
+  </div>
+  {% if asado %}<span class="badge rounded-pill text-bg-light border text-dark align-self-center">{{ asado.titulo }}</span>{% endif %}
+</div>
+
+{% if asado %}
+  <section class="row g-3 mb-4">
+    <div class="col-sm-4"><div class="card stat-card"><span class="stat-label">Total invitados</span><strong class="stat-value">{{ total_invitados }}</strong></div></div>
+    <div class="col-sm-4"><div class="card stat-card"><span class="stat-label">Pagos registrados</span><strong class="stat-value text-success">{{ invitados_pagados }}</strong></div></div>
+    <div class="col-sm-4"><div class="card stat-card"><span class="stat-label">Pendientes</span><strong class="stat-value text-warning-emphasis">{{ invitados_pendientes }}</strong></div></div>
+  </section>
+
+  <section class="row g-4">
+    <div class="col-xl-4">
+      <div class="card">
+        <div class="card-header"><h2 class="h6 fw-bold mb-0">Agregar invitado</h2></div>
+        <div class="card-body">
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="agregar_invitado">
+            {{ form.non_field_errors }}
+            {% for field in form %}
+              <div class="mb-3">
+                <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+              </div>
+            {% endfor %}
+            <button class="btn btn-success w-100" type="submit"><i class="bi bi-person-plus me-1"></i>Agregar persona</button>
+          </form>
+          <hr class="my-4">
+          <h3 class="h6 fw-bold">Reparto equitativo</h3>
+          <p class="small text-secondary">Divide el presupuesto del evento entre todos los invitados.</p>
+          <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="recalcular_cuotas">
+            <button class="btn btn-outline-success w-100" type="submit">Recalcular cuotas</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-xl-8">
+      <div class="card">
+        <div class="card-header d-flex justify-content-between align-items-center">
+        <div><h2 class="h6 fw-bold mb-1">Lista de invitados</h2><span class="small text-secondary">Los enlaces permiten consultar la cuenta sin crear usuario.</span></div>
+          <span class="badge text-bg-light border text-dark">{{ total_invitados }}</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0">
+            <thead><tr><th>Persona</th><th>Cuota</th><th>Pago</th><th>Enlace privado</th><th class="text-end">Acciones</th></tr></thead>
+            <tbody>
+              {% for invitado in invitados %}
+                <tr>
+                  <td><strong>{{ invitado.nombre }}</strong>{% if invitado.telefono %}<span class="small text-secondary d-block">{{ invitado.telefono }}</span>{% endif %}</td>
+                  <td class="text-nowrap">${{ invitado.cuota_asignada|floatformat:2 }}</td>
+                  <td>
+                    {% if invitado.cuota_pagada %}
+                      <span class="badge rounded-pill text-bg-success-subtle text-success-emphasis">Pagada</span>
+                    {% else %}
+                      <span class="badge rounded-pill text-bg-warning-subtle text-warning-emphasis">Pendiente</span>
+                    {% endif %}
+                  </td>
+                  <td><a class="small text-break" href="{% url 'vista_invitado' invitado.token_acceso %}">{{ request.scheme }}://{{ request.get_host }}{% url 'vista_invitado' invitado.token_acceso %}</a></td>
+                  <td class="text-end">
+                    <div class="d-inline-flex flex-wrap justify-content-end gap-2">
+                      <a class="btn btn-sm btn-outline-secondary" href="{% url 'editar_invitado' invitado.pk %}">Editar</a>
+                      <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="action" value="alternar_pago">
+                        <input type="hidden" name="invitado_id" value="{{ invitado.pk }}">
+                        <button class="btn btn-sm btn-outline-success text-nowrap" type="submit">{% if invitado.cuota_pagada %}Desmarcar pago{% else %}Marcar pagada{% endif %}</button>
+                      </form>
+                      <form method="post" action="{% url 'alternar_estado_invitado' invitado.pk %}">
+                        {% csrf_token %}
+                        <button class="btn btn-sm btn-outline-danger" type="submit">Inhabilitar</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              {% empty %}
+                <tr><td colspan="5" class="text-center text-secondary py-5"><i class="bi bi-people fs-3 d-block mb-2"></i>Aún no hay invitados. Agrega la primera persona desde el formulario.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {% if invitados_inactivos %}
+    <details class="card mt-4">
+      <summary class="card-header fw-semibold">Invitados inhabilitados ({{ invitados_inactivos|length }})</summary>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead><tr><th>Persona</th><th>Cuota</th><th>Enlace</th><th class="text-end">Acción</th></tr></thead>
+          <tbody>
+            {% for invitado in invitados_inactivos %}
+              <tr>
+                <td><strong>{{ invitado.nombre }}</strong><span class="small text-secondary d-block">{{ invitado.telefono }}</span></td>
+                <td>${{ invitado.cuota_asignada|floatformat:2 }}</td>
+                <td><span class="small text-secondary">Enlace deshabilitado</span></td>
+                <td class="text-end">
+                  <div class="d-inline-flex gap-2">
+                    <a class="btn btn-sm btn-outline-secondary" href="{% url 'editar_invitado' invitado.pk %}">Editar</a>
+                    <form method="post" action="{% url 'alternar_estado_invitado' invitado.pk %}">
+                      {% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Activar</button>
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </details>
+  {% endif %}
+{% else %}
+  <div class="alert alert-info border-0 shadow-sm">
+    Primero necesitas configurar el evento. <a class="alert-link" href="{% url 'gestionar_evento' %}">Ir a configuración del evento</a>.
+  </div>
+{% endif %}
+{% endblock %}

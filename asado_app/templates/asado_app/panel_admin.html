@@ -1,0 +1,172 @@
+{% extends "asado_app/base.html" %}
+
+{% block title %}Dashboard | Gestión del asado{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-heading">
+  <div>
+    <h1>Hola, {{ user.get_username }}</h1>
+    <p>Este es el resumen de la organización de tu asado.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-success" href="{% url 'gestionar_evento' %}">
+      <i class="bi bi-calendar2-week me-1"></i>Gestionar eventos
+    </a>
+    <a class="btn btn-success" href="{% url 'crear_evento' %}">
+      <i class="bi bi-plus-lg me-1"></i>Nuevo evento
+    </a>
+  </div>
+</div>
+
+{% if asado %}
+  <section class="card border-0 mb-4 overflow-hidden">
+    <div class="card-body p-4 p-lg-5">
+      <div class="row align-items-center g-4">
+        <div class="col-lg-8">
+          <div class="d-flex align-items-center gap-2 mb-2">
+            <span class="badge rounded-pill text-bg-success">PRÓXIMO EVENTO</span>
+            <span class="text-secondary small"><i class="bi bi-geo-alt me-1"></i>{{ asado.lugar }}</span>
+          </div>
+          <h2 class="display-6 fw-bold mb-2">{{ asado.titulo }}</h2>
+          <p class="text-secondary mb-0"><i class="bi bi-calendar3 me-2"></i>{{ asado.fecha_evento|date:"l d F Y, H:i" }}</p>
+        </div>
+        <div class="col-lg-4">
+          <div class="d-flex justify-content-between small mb-2">
+            <span class="text-secondary">Recaudación del presupuesto</span>
+            <strong>{{ porcentaje_recaudado }}%</strong>
+          </div>
+          <div class="progress mb-2" role="progressbar" aria-label="Recaudación" aria-valuenow="{{ porcentaje_recaudado }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="progress-bar" style="width: {{ porcentaje_recaudado }}%"></div>
+          </div>
+          <div class="small text-secondary">${{ total_recaudado|floatformat:2 }} de ${{ asado.presupuesto_objetivo|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <article class="card stat-card">
+        <div class="d-flex justify-content-between align-items-start"><span class="stat-label">Invitados</span><span class="stat-icon"><i class="bi bi-people"></i></span></div>
+        <strong class="stat-value">{{ total_invitados }}</strong>
+        <span class="small text-secondary">{{ invitados_pagados }} con pago registrado</span>
+      </article>
+    </div>
+    <div class="col-6 col-xl-3">
+      <article class="card stat-card">
+        <div class="d-flex justify-content-between align-items-start"><span class="stat-label">Recaudado</span><span class="stat-icon"><i class="bi bi-cash-coin"></i></span></div>
+        <strong class="stat-value">${{ total_recaudado|floatformat:2 }}</strong>
+        <span class="small text-secondary">{{ invitados_pendientes }} cuotas pendientes</span>
+      </article>
+    </div>
+    <div class="col-6 col-xl-3">
+      <article class="card stat-card">
+        <div class="d-flex justify-content-between align-items-start"><span class="stat-label">Compras estimadas</span><span class="stat-icon"><i class="bi bi-basket2"></i></span></div>
+        <strong class="stat-value">${{ total_compras|floatformat:2 }}</strong>
+        <span class="small text-secondary">{{ porcentaje_compras }}% del presupuesto</span>
+      </article>
+    </div>
+    <div class="col-6 col-xl-3">
+      <article class="card stat-card">
+        <div class="d-flex justify-content-between align-items-start"><span class="stat-label">Tareas</span><span class="stat-icon"><i class="bi bi-check2-square"></i></span></div>
+        <strong class="stat-value">{{ tareas_completadas }}<span class="fs-6 text-secondary fw-normal"> / {{ total_tareas }}</span></strong>
+        <span class="small text-secondary">{{ tareas_pendientes }} por completar</span>
+      </article>
+    </div>
+  </section>
+
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-1">Módulos de gestión</h2>
+      <p class="small text-secondary mb-0">Entra a cada área para administrar sus detalles.</p>
+    </div>
+  </div>
+  <section class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+      <a class="card module-card" href="{% url 'gestionar_evento' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+        <div class="card-body">
+          <span class="module-icon mb-3"><i class="bi bi-calendar-event"></i></span>
+          <h3 class="h6 fw-bold">Evento</h3>
+          <p class="small text-secondary mb-0">Fecha, ubicación, presupuesto y notas.</p>
+        </div>
+      </a>
+    </div>
+    <div class="col-md-6 col-xl-3">
+      <a class="card module-card" href="{% url 'gestionar_invitados' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+        <div class="card-body">
+          <span class="module-icon mb-3"><i class="bi bi-people"></i></span>
+          <h3 class="h6 fw-bold">Invitados y cuotas</h3>
+          <p class="small text-secondary mb-0">Invitaciones, enlaces y seguimiento de pagos.</p>
+        </div>
+      </a>
+    </div>
+    <div class="col-md-6 col-xl-3">
+      <a class="card module-card" href="{% url 'gestionar_compras' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+        <div class="card-body">
+          <span class="module-icon mb-3"><i class="bi bi-basket2"></i></span>
+          <h3 class="h6 fw-bold">Compras</h3>
+          <p class="small text-secondary mb-0">Lista planeada, cantidades y responsables.</p>
+        </div>
+      </a>
+    </div>
+    <div class="col-md-6 col-xl-3">
+      <a class="card module-card" href="{% url 'gestionar_tareas' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+        <div class="card-body">
+          <span class="module-icon mb-3"><i class="bi bi-check2-square"></i></span>
+          <h3 class="h6 fw-bold">Tareas</h3>
+          <p class="small text-secondary mb-0">Reparte responsabilidades y revisa avances.</p>
+        </div>
+      </a>
+    </div>
+  </section>
+
+  <section class="row g-3">
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">Compras recientes</h2>
+          <a class="small text-decoration-none" href="{% url 'gestionar_compras' %}?asado={{ asado.pk }}">Ver todas <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for item in items_recientes %}
+            <div class="list-group-item d-flex justify-content-between align-items-center py-3">
+              <span><strong>{{ item.nombre_item }}</strong><span class="small text-secondary d-block">{{ item.cantidad }} {{ item.unidad }}</span></span>
+              <span class="fw-semibold">${{ item.subtotal_estimado|floatformat:2 }}</span>
+            </div>
+          {% empty %}
+            <div class="list-group-item text-secondary py-4">Aún no agregas artículos a la lista.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+    <div class="col-lg-6">
+      <div class="card h-100">
+        <div class="card-header d-flex justify-content-between align-items-center">
+          <h2 class="h6 fw-bold mb-0">Tareas recientes</h2>
+          <a class="small text-decoration-none" href="{% url 'gestionar_tareas' %}?asado={{ asado.pk }}">Ver todas <i class="bi bi-arrow-right"></i></a>
+        </div>
+        <div class="list-group list-group-flush">
+          {% for tarea in tareas_recientes %}
+            <div class="list-group-item d-flex justify-content-between align-items-center py-3">
+              <span><strong>{{ tarea.titulo }}</strong><span class="small text-secondary d-block">{{ tarea.asignada_a|default:"Sin asignar" }}</span></span>
+              <span class="badge {% if tarea.estado == 'COMPLETADA' %}text-bg-success{% else %}text-bg-light text-dark{% endif %}">{{ tarea.get_estado_display }}</span>
+            </div>
+          {% empty %}
+            <div class="list-group-item text-secondary py-4">Aún no agregas tareas.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </section>
+{% else %}
+  <section class="card border-0">
+    <div class="card-body text-center py-5 px-4">
+      <span class="module-icon mx-auto mb-3"><i class="bi bi-calendar-plus"></i></span>
+      <h2 class="h4 fw-bold">Comencemos a organizar</h2>
+      <p class="text-secondary mx-auto mb-4" style="max-width: 34rem;">Crea el evento para empezar a invitar personas, repartir cuotas, planear compras y asignar tareas.</p>
+      <a class="btn btn-success" href="{% url 'crear_evento' %}"><i class="bi bi-plus-lg me-1"></i>Crear evento</a>
+    </div>
+  </section>
+{% endif %}
+{% endblock %}

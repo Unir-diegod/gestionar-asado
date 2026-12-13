@@ -1,0 +1,18 @@
+<div class="sidebar-label">MENÚ PRINCIPAL</div>
+<nav class="nav flex-column sidebar-nav" aria-label="Navegación de gestión">
+  <a class="nav-link {% if request.resolver_match.url_name == 'panel_admin' %}active{% endif %}" href="{% url 'panel_admin' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+    <i class="bi bi-grid-1x2"></i><span>Dashboard</span>
+  </a>
+  <a class="nav-link {% if request.resolver_match.url_name == 'gestionar_evento' or request.resolver_match.url_name == 'crear_evento' or request.resolver_match.url_name == 'editar_evento' %}active{% endif %}" href="{% url 'gestionar_evento' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+    <i class="bi bi-calendar-event"></i><span>Evento</span>
+  </a>
+  <a class="nav-link {% if 'invitado' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'gestionar_invitados' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+    <i class="bi bi-people"></i><span>Invitados y cuotas</span>
+  </a>
+  <a class="nav-link {% if 'compra' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'gestionar_compras' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+    <i class="bi bi-basket2"></i><span>Compras</span>
+  </a>
+  <a class="nav-link {% if 'tarea' in request.resolver_match.url_name %}active{% endif %}" href="{% url 'gestionar_tareas' %}{% if asado %}?asado={{ asado.pk }}{% endif %}">
+    <i class="bi bi-check2-square"></i><span>Tareas</span>
+  </a>
+</nav>
